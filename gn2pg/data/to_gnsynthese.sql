@@ -491,7 +491,7 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_insert_dataset_actor (_id_dataset
+CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_upsert_dataset_actor (_id_dataset
     INTEGER , _actor_roles JSONB , _source CHARACTER VARYING)
     RETURNS VOID
     LANGUAGE plpgsql
@@ -499,37 +499,50 @@ CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_insert_dataset_actor (_id_dataset
 DECLARE
     i RECORD;
 BEGIN
-    FOR i IN (
-        SELECT
-            jsonb_array_elements(_actor_roles) item)
-        LOOP
-            IF i.item ->> 'type_role' = 'organism' THEN
-		INSERT INTO gn_meta.cor_dataset_actor (id_dataset , id_organism
-		    , id_nomenclature_actor_role)
-		    VALUES (_id_dataset ,
-			gn2pg_import.fct_c_get_or_create_actors_in_usershub
-			(i.item , _source) ,
-			gn2pg_import.fct_c_get_id_nomenclature ('ROLE_ACTEUR' ,
-			i.item ->> 'cd_nomenclature_actor_role'))
-                ON CONFLICT
-                    DO NOTHING;
-            ELSIF i.item ->> 'type_role' = 'role' THEN
-		INSERT INTO gn_meta.cor_dataset_actor (id_dataset , id_role ,
-		    id_nomenclature_actor_role)
-		    VALUES (_id_dataset ,
-			gn2pg_import.fct_c_get_or_create_actors_in_usershub
-			(i.item , _source) ,
-			gn2pg_import.fct_c_get_id_nomenclature ('ROLE_ACTEUR' ,
-			i.item ->> 'cd_nomenclature_actor_role'))
-                ON CONFLICT
-                    DO NOTHING;
-            END IF;
+    -- Handle deleted actors, if any :
+    -- Remove all actors
+    DELETE FROM gn_meta.cor_dataset_actor
+    WHERE id_dataset = _id_dataset;
 
-        END LOOP;
+    -- Then insert again
+    FOR i IN (
+        SELECT jsonb_array_elements(_actor_roles) item
+    )
+    LOOP
+        IF i.item ->> 'type_role' = 'organism'
+        THEN
+        INSERT INTO gn_meta.cor_dataset_actor (
+            id_dataset , id_organism, id_nomenclature_actor_role
+        )
+        VALUES (
+            _id_dataset ,
+            gn2pg_import.fct_c_get_or_create_actors_in_usershub(i.item , _source),
+            gn2pg_import.fct_c_get_id_nomenclature (
+                'ROLE_ACTEUR' ,
+                i.item ->> 'cd_nomenclature_actor_role'
+            )
+        );
+
+        ELSIF i.item ->> 'type_role' = 'role'
+        THEN
+        INSERT INTO gn_meta.cor_dataset_actor (
+            id_dataset, id_role, id_nomenclature_actor_role
+        )
+        VALUES (
+            _id_dataset ,
+            gn2pg_import.fct_c_get_or_create_actors_in_usershub(i.item, _source),
+            gn2pg_import.fct_c_get_id_nomenclature (
+                'ROLE_ACTEUR' ,
+                i.item ->> 'cd_nomenclature_actor_role'
+            )
+        );
+        END IF;
+
+    END LOOP;
 END
 $$;
 
-CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_insert_af_actors (_id_af INTEGER
+CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_upsert_af_actors (_id_af INTEGER
     , _actor_roles JSONB , _source CHARACTER VARYING)
     RETURNS VOID
     LANGUAGE plpgsql
@@ -538,82 +551,140 @@ DECLARE
     i RECORD;
 BEGIN
     RAISE DEBUG '_id_af %' , _id_af::INT;
+
+    -- Handle deleted actors, if any :
+    -- Remove all actors
+    DELETE FROM gn_meta.cor_acquisition_framework_actor
+    WHERE id_acquisition_framework = _id_af;
+
+    -- Then insert again
     FOR i IN (
-        SELECT
-            jsonb_array_elements(_actor_roles) item)
-        LOOP
-            IF i.item ->> 'type_role' = 'organism' THEN
-		INSERT INTO gn_meta.cor_acquisition_framework_actor
-		    (id_acquisition_framework , id_organism ,
-		    id_nomenclature_actor_role)
-		    VALUES (_id_af ,
-			gn2pg_import.fct_c_get_or_create_actors_in_usershub
-			(i.item , _source) ,
-			gn2pg_import.fct_c_get_id_nomenclature ('ROLE_ACTEUR' ,
-			i.item ->> 'cd_nomenclature_actor_role'))
-                ON CONFLICT
-                    DO NOTHING;
-            ELSIF i.item ->> 'type_role' = 'role' THEN
-		INSERT INTO gn_meta.cor_acquisition_framework_actor
-		    (id_acquisition_framework , id_role ,
-		    id_nomenclature_actor_role)
-		    VALUES (_id_af ,
-			gn2pg_import.fct_c_get_or_create_actors_in_usershub
-			(i.item , _source) ,
-			gn2pg_import.fct_c_get_id_nomenclature ('ROLE_ACTEUR' ,
-			i.item ->> 'cd_nomenclature_actor_role'))
-                ON CONFLICT
-                    DO NOTHING;
-            END IF;
-        END LOOP;
+        SELECT jsonb_array_elements(_actor_roles) item
+    )
+    LOOP
+        IF i.item ->> 'type_role' = 'organism'
+        THEN
+        INSERT INTO gn_meta.cor_acquisition_framework_actor (
+            id_acquisition_framework,
+            id_organism,
+            id_nomenclature_actor_role
+        )
+        VALUES (
+            _id_af ,
+            gn2pg_import.fct_c_get_or_create_actors_in_usershub(i.item , _source),
+            gn2pg_import.fct_c_get_id_nomenclature (
+                'ROLE_ACTEUR',
+                i.item ->> 'cd_nomenclature_actor_role'
+            )
+        );
+
+        ELSIF i.item ->> 'type_role' = 'role'
+        THEN
+        INSERT INTO gn_meta.cor_acquisition_framework_actor(
+            id_acquisition_framework,
+            id_role,
+            id_nomenclature_actor_role
+        )
+        VALUES (
+            _id_af ,
+            gn2pg_import.fct_c_get_or_create_actors_in_usershub(i.item, _source),
+            gn2pg_import.fct_c_get_id_nomenclature (
+                'ROLE_ACTEUR',
+                i.item ->> 'cd_nomenclature_actor_role'
+            )
+        );
+        END IF;
+    END LOOP;
 END
 $$;
 
-CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_get_or_insert_af_from_af_jsondata
+CREATE OR REPLACE FUNCTION gn2pg_import.fct_c_upsert_af_from_af_jsondata
     (_af_data JSONB , _source CHARACTER VARYING)
     RETURNS INTEGER
     AS $func$
 DECLARE
     the_af_id INT;
+    the_unique_acquisition_framework_id UUID;
+    the_acquisition_framework_name VARCHAR;
+    the_acquisition_framework_desc VARCHAR;
+    the_acquisition_framework_start_date DATE;
+    the_acquisition_framework_end_date DATE;
+    the_ecologic_or_geologic_target VARCHAR;
+    the_id_nomenclature_financing_type INT;
+    the_id_nomenclature_territorial_level INT;
+    the_initial_closing_date TIMESTAMP;
+    the_target_description VARCHAR;
     the_territories JSONB;
     the_objectives JSONB;
     the_voletsinp JSONB;
 BEGIN
-    IF NOT EXISTS (
-        SELECT
-            1
-        FROM
-            gn_meta.t_acquisition_frameworks
-        WHERE
-            unique_acquisition_framework_id = (_af_data #>> '{uuid}')::UUID) THEN
-    INSERT INTO gn_meta.t_acquisition_frameworks
-	(unique_acquisition_framework_id , acquisition_framework_name ,
-	acquisition_framework_desc , acquisition_framework_start_date ,
-	acquisition_framework_end_date , ecologic_or_geologic_target ,
-	id_nomenclature_financing_type , id_nomenclature_territorial_level ,
-	initial_closing_date , target_description
-        -- , additional_data
-        , meta_create_date , meta_update_date)
+
     SELECT
-        (_af_data #>> '{uuid}')::UUID
-        , (_af_data #>> '{name}')::VARCHAR
-        , (_af_data #>> '{desc}')::VARCHAR
-        , (_af_data #>> '{start_date}')::DATE
-        , (_af_data #>> '{end_date}')::DATE
-        , (_af_data #>> '{ecologic_or_geologic_target}')::VARCHAR
-	, (gn2pg_import.fct_c_get_id_nomenclature ('TYPE_FINANCEMENT' ,
-	    _af_data #>> '{financing_type}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('NIVEAU_TERRITORIAL' ,
-	    _af_data #>> '{territorial_level}'))::INT
-        , (_af_data #>> '{initial_closing_date}')::TIMESTAMP
-        , (_af_data #>> '{target_description}')::VARCHAR
-        , now()
-        , now()
+        (_af_data #>> '{uuid}')::UUID INTO the_unique_acquisition_framework_id;
+    SELECT
+        (_af_data #>> '{name}')::VARCHAR INTO the_acquisition_framework_name;
+    SELECT
+        (_af_data #>> '{desc}')::VARCHAR INTO the_acquisition_framework_desc;
+    SELECT
+        (_af_data #>> '{start_date}')::DATE INTO the_acquisition_framework_start_date;
+    SELECT
+        (_af_data #>> '{end_date}')::DATE INTO the_acquisition_framework_end_date;
+    SELECT
+        (_af_data #>> '{ecologic_or_geologic_target}')::VARCHAR INTO the_ecologic_or_geologic_target;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('TYPE_FINANCEMENT' , _af_data
+        #>> '{financing_type}'))::INT
+    INTO the_id_nomenclature_financing_type;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('NIVEAU_TERRITORIAL' , _af_data
+        #>> '{territorial_level}'))::INT
+    INTO the_id_nomenclature_territorial_level;
+    SELECT
+        (_af_data #>> '{initial_closing_date}')::TIMESTAMP INTO the_initial_closing_date;
+    SELECT
+        (_af_data #>> '{target_description}')::VARCHAR INTO the_target_description;
+
+    -- UPSERT ACQUISITION FRAMEWORK
+    INSERT INTO gn_meta.t_acquisition_frameworks (
+        unique_acquisition_framework_id,
+        acquisition_framework_name,
+        acquisition_framework_desc,
+        acquisition_framework_start_date,
+        acquisition_framework_end_date,
+        ecologic_or_geologic_target,
+        id_nomenclature_financing_type,
+        id_nomenclature_territorial_level,
+        initial_closing_date,
+        target_description
+        -- , additional_data
+    )
+    SELECT
+        the_unique_acquisition_framework_id
+        , the_acquisition_framework_name
+        , the_acquisition_framework_desc
+        , the_acquisition_framework_start_date
+        , the_acquisition_framework_end_date
+        , the_ecologic_or_geologic_target
+        , the_id_nomenclature_financing_type
+        , the_id_nomenclature_territorial_level
+        , the_initial_closing_date
+        , the_target_description
+    ON CONFLICT (unique_acquisition_framework_id) DO UPDATE SET
+        acquisition_framework_name = the_acquisition_framework_name,
+        acquisition_framework_desc = the_acquisition_framework_desc,
+        acquisition_framework_start_date = the_acquisition_framework_start_date,
+        acquisition_framework_end_date = the_acquisition_framework_end_date,
+        ecologic_or_geologic_target = the_ecologic_or_geologic_target,
+        id_nomenclature_financing_type = the_id_nomenclature_financing_type,
+        id_nomenclature_territorial_level = the_id_nomenclature_territorial_level,
+        initial_closing_date = the_initial_closing_date,
+        target_description = the_target_description
     RETURNING
         id_acquisition_framework INTO the_af_id;
 
+    -- UPSERT ACTORS
     PERFORM
-        gn2pg_import.fct_c_insert_af_actors (the_af_id , _af_data -> 'actors' , _source);
+        gn2pg_import.fct_c_upsert_af_actors (the_af_id , _af_data -> 'actors' , _source);
 
 
     /* Manage AF territories */
@@ -648,119 +719,183 @@ BEGIN
         SELECT
             _af_data -> 'voletsinp' INTO the_voletsinp;
     END IF;
+
     PERFORM
         gn2pg_import.fct_c_insert_af_sinp_theme (the_af_id , the_voletsinp);
 
 
     /* Manage additional_data if exists */
-    IF gn2pg_import.fct_c_check_has_additional_data_column ('gn_meta' ,
-	't_acquisition_frameworks' , 'additional_data') THEN
+    IF gn2pg_import.fct_c_check_has_additional_data_column (
+        'gn_meta' , 't_acquisition_frameworks' , 'additional_data'
+    )
+    THEN
         UPDATE
             gn_meta.t_acquisition_frameworks
         SET
-	    additional_data = jsonb_set(jsonb_set(additional_data , '{source}'
-		, TO_JSONB (_source) , TRUE) , '{module}' , '"gn2pg"'::JSONB ,
-		TRUE)
+           additional_data = jsonb_set(
+            jsonb_set(additional_data , '{source}', TO_JSONB (_source) , TRUE),
+            '{module}',
+            '"gn2pg"'::JSONB,
+            TRUE
+            )
         WHERE
             id_acquisition_framework = the_af_id;
     END IF;
-ELSE
-    SELECT
-        id_acquisition_framework INTO the_af_id
-    FROM
-        gn_meta.t_acquisition_frameworks
-    WHERE
-        unique_acquisition_framework_id = (_af_data #>> '{uuid}')::UUID;
-END IF;
+
     RETURN the_af_id;
 END
 $func$
 LANGUAGE plpgsql;
 
-COMMENT ON FUNCTION gn2pg_import.fct_c_get_or_insert_af_from_af_jsondata (jsonb
+COMMENT ON FUNCTION gn2pg_import.fct_c_upsert_af_from_af_jsondata (jsonb
     , VARCHAR) IS 'function to create acquisition framework from json structured data';
 
 CREATE OR REPLACE FUNCTION
-    gn2pg_import.fct_c_get_or_insert_dataset_from_jsondata (_ds_data JSONB ,
+    gn2pg_import.fct_c_upsert_dataset_from_jsondata (_ds_data JSONB ,
     _id_af INTEGER , _source CHARACTER VARYING)
     RETURNS INTEGER
     AS $func$
 DECLARE
     the_dataset_id INT;
+    the_unique_dataset_id UUID;
+    the_dataset_name VARCHAR;
+    the_dataset_shortname VARCHAR;
+    the_dataset_desc VARCHAR;
+    the_marine_domain BOOL;
+    the_terrestrial_domain BOOL;
+    the_id_nomenclature_source_status INT;
+    the_id_nomenclature_resource_type INT;
+    the_id_nomenclature_dataset_objectif INT;
+    the_id_nomenclature_data_origin INT;
+    the_id_nomenclature_collecting_method INT;
+    the_id_nomenclature_data_type INT;
+    the_keywords VARCHAR;
 BEGIN
-    IF NOT EXISTS (
-        SELECT
-            1
-        FROM
-            gn_meta.t_datasets
-        WHERE
-            unique_dataset_id = (_ds_data #>> '{uuid}')::UUID) THEN
-    INSERT INTO gn_meta.t_datasets (unique_dataset_id ,
-	id_acquisition_framework , dataset_name , dataset_shortname ,
-	dataset_desc , marine_domain , terrestrial_domain ,
-	id_nomenclature_source_status , id_nomenclature_resource_type ,
-	id_nomenclature_dataset_objectif , id_nomenclature_data_origin ,
-	id_nomenclature_collecting_method , id_nomenclature_data_type ,
-        -- , additional_data
-        keywords , meta_create_date , meta_update_date)
+
     SELECT
-        (_ds_data #>> '{uuid}')::UUID
-        , _id_af
-        , (_ds_data #>> '{name}')::VARCHAR
-        , (_ds_data #>> '{shortname}')::VARCHAR
-        , coalesce((_ds_data #>> '{desc}')::VARCHAR , '...')
-        , coalesce((_ds_data #>> '{marine_domain}')::BOOL , FALSE)
-        , coalesce((_ds_data #>> '{terrestrial_domain}')::BOOL , FALSE)
-	, (gn2pg_import.fct_c_get_id_nomenclature ('STATUT_SOURCE' , _ds_data
-	    #>> '{source_status}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('RESOURCE_TYP' , _ds_data
-	    #>> '{resource_type}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('JDD_OBJECTIFS' , _ds_data
-	    #>> '{dataset_objectif}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('DS_PUBLIQUE' , _ds_data #>>
-	    '{data_origin}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('METHO_RECUEIL' , _ds_data
-	    #>> '{collecting_method}'))::INT
-	, (gn2pg_import.fct_c_get_id_nomenclature ('DATA_TYP' , _ds_data #>>
-	    '{data_type}'))::INT
-        , (_ds_data #>> '{keywords}')::VARCHAR
-        , now()
-        , now()
+        (_ds_data #>> '{uuid}')::UUID INTO the_unique_dataset_id;
+    SELECT
+        (_ds_data #>> '{name}')::VARCHAR INTO the_dataset_name;
+    SELECT
+        (_ds_data #>> '{shortname}')::VARCHAR INTO the_dataset_shortname;
+    SELECT
+        coalesce((_ds_data #>> '{desc}')::VARCHAR , '...') INTO the_dataset_desc;
+    SELECT
+        coalesce((_ds_data #>> '{marine_domain}')::BOOL , false) INTO the_marine_domain;
+    SELECT
+        coalesce((_ds_data #>> '{marine_domain}')::BOOL , false) INTO the_terrestrial_domain;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('STATUT_SOURCE' , _ds_data
+        #>> '{source_status}'))::INT
+    INTO the_id_nomenclature_source_status;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('RESOURCE_TYP' , _ds_data
+            #>> '{resource_type}'))::INT
+    INTO the_id_nomenclature_resource_type;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('JDD_OBJECTIFS' , _ds_data
+            #>> '{dataset_objectif}'))::INT
+    INTO the_id_nomenclature_dataset_objectif;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('DS_PUBLIQUE' , _ds_data
+            #>> '{data_origin}'))::INT
+    INTO the_id_nomenclature_data_origin;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('METHO_RECUEIL' , _ds_data
+            #>> '{collecting_method}'))::INT
+    INTO the_id_nomenclature_collecting_method;
+    SELECT
+        (gn2pg_import.fct_c_get_id_nomenclature('DATA_TYP' , _ds_data
+            #>> '{data_type}'))::INT
+    INTO the_id_nomenclature_data_type;
+    SELECT
+        (_ds_data #>> '{keywords}')::VARCHAR INTO the_keywords;
+
+    -- UPSERT DATASET
+    INSERT INTO gn_meta.t_datasets (
+        unique_dataset_id ,
+        id_acquisition_framework ,
+        dataset_name , dataset_shortname , dataset_desc ,
+        marine_domain , terrestrial_domain ,
+        id_nomenclature_source_status , id_nomenclature_resource_type ,
+        id_nomenclature_dataset_objectif , id_nomenclature_data_origin ,
+        id_nomenclature_collecting_method , id_nomenclature_data_type ,
+        -- , additional_data
+        keywords
+    )
+    VALUES(
+        the_unique_dataset_id,
+        _id_af,
+        the_dataset_name,
+        the_dataset_shortname,
+        the_dataset_desc,
+        the_marine_domain,
+        the_terrestrial_domain,
+        the_id_nomenclature_source_status,
+        the_id_nomenclature_resource_type,
+        the_id_nomenclature_dataset_objectif,
+        the_id_nomenclature_data_origin,
+        the_id_nomenclature_collecting_method,
+        the_id_nomenclature_data_type,
+        the_keywords
+    )
+    ON CONFLICT (unique_dataset_id) DO UPDATE SET
+        id_acquisition_framework = _id_af,
+        dataset_name = the_dataset_name,
+        dataset_shortname = the_dataset_shortname,
+        dataset_desc = the_dataset_desc,
+        marine_domain = the_marine_domain,
+        terrestrial_domain = the_terrestrial_domain,
+        id_nomenclature_source_status = the_id_nomenclature_source_status,
+        id_nomenclature_resource_type = the_id_nomenclature_resource_type,
+        id_nomenclature_dataset_objectif = the_id_nomenclature_dataset_objectif,
+        id_nomenclature_data_origin = the_id_nomenclature_data_origin,
+        id_nomenclature_collecting_method = the_id_nomenclature_collecting_method,
+        id_nomenclature_data_type = the_id_nomenclature_data_type,
+        keywords = the_keywords
     RETURNING
         id_dataset INTO the_dataset_id;
 
-    PERFORM
-	gn2pg_import.fct_c_insert_dataset_actor (the_dataset_id , _ds_data ->
-	    'actors' , _source);
-    IF jsonb_array_length(_ds_data -> 'territories') > 0 THEN
-        PERFORM
-            gn2pg_import.fct_c_insert_ds_territories (the_dataset_id , _ds_data -> 'territories');
+    -- UPDATE ACTORS
+    PERFORM gn2pg_import.fct_c_upsert_dataset_actor(
+        the_dataset_id,
+        _ds_data -> 'actors',
+        _source
+    );
+
+    -- UPDATE TERRITORIES (optional)
+    IF jsonb_array_length(_ds_data -> 'territories') > 0
+    THEN
+        PERFORM gn2pg_import.fct_c_insert_ds_territories(
+            the_dataset_id,
+            _ds_data -> 'territories'
+        );
     END IF;
-    IF gn2pg_import.fct_c_check_has_additional_data_column ('gn_meta' ,
-	't_datasets' , 'additional_data') THEN
+
+    -- ADDITIONAL COLUMNS
+    IF gn2pg_import.fct_c_check_has_additional_data_column (
+        'gn_meta' , 't_datasets' , 'additional_data'
+    )
+    THEN
         UPDATE
             gn_meta.t_datasets
         SET
-	    additional_data = jsonb_set(jsonb_set(additional_data , '{source}'
-		, TO_JSONB (_source) , TRUE) , '{module}' , '"gn2pg"'::JSONB ,
-		TRUE)
+           additional_data = jsonb_set(
+            jsonb_set(additional_data , '{source}', TO_JSONB(_source) , TRUE),
+            '{module}',
+            '"gn2pg"'::JSONB,
+              TRUE
+            )
         WHERE
             id_dataset = the_dataset_id;
     END IF;
-ELSE
-    SELECT
-        id_dataset INTO the_dataset_id
-    FROM
-        gn_meta.t_datasets
-    WHERE
-        unique_dataset_id = (_ds_data #>> '{uuid}')::UUID;
-END IF;
+
     RETURN the_dataset_id;
 END
 $func$
 LANGUAGE plpgsql;
 
-COMMENT ON FUNCTION gn2pg_import.fct_c_get_or_insert_dataset_from_jsondata
+COMMENT ON FUNCTION gn2pg_import.fct_c_upsert_dataset_from_jsondata
     (jsonb , INTEGER , VARCHAR) IS 'function to basically create datasets';
 
 CREATE OR REPLACE FUNCTION gn2pg_import.fct_get_af_id_from_uuid (_uuid UUID)
@@ -804,10 +939,10 @@ CREATE OR REPLACE FUNCTION gn2pg_import.fct_tri_upsert_metadata_to_geonature ()
 BEGIN
     IF NEW.level = 'acquisition framework' THEN
         PERFORM
-            gn2pg_import.fct_c_get_or_insert_af_from_af_jsondata (NEW.item , NEW.source);
+            gn2pg_import.fct_c_upsert_af_from_af_jsondata (NEW.item , NEW.source);
     ELSIF NEW.level = 'dataset' THEN
         PERFORM
-	    gn2pg_import.fct_c_get_or_insert_dataset_from_jsondata (NEW.item ,
+	    gn2pg_import.fct_c_upsert_dataset_from_jsondata (NEW.item ,
 		gn2pg_import.fct_get_af_id_from_uuid (cast(NEW.item #>>
 		'{ca_uuid}' AS UUID)) , NEW.source);
     END IF;
