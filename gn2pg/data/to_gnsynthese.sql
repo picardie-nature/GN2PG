@@ -955,7 +955,7 @@ COMMENT ON FUNCTION gn2pg_import.fct_tri_upsert_metadata_to_geonature () IS 'Fun
 DROP TRIGGER IF EXISTS tri_c_upsert_metadata_to_geonature ON gn2pg_import.metadata_json;
 
 CREATE TRIGGER tri_c_upsert_metadata_to_geonature
-    AFTER INSERT ON gn2pg_import.metadata_json
+    AFTER INSERT OR UPDATE ON gn2pg_import.metadata_json
     FOR EACH ROW
     EXECUTE PROCEDURE gn2pg_import.fct_tri_upsert_metadata_to_geonature ();
 
