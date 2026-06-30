@@ -782,7 +782,7 @@ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION gn2pg_import.fct_get_dataset_id_from_uuid (_uuid UUID)
     RETURNS INTEGER
-    AS $fct_get_af_id_from_uuid$
+    AS $fct_get_dataset_id_from_uuid$
 DECLARE
     the_id INT;
 BEGIN
@@ -794,7 +794,7 @@ BEGIN
         unique_dataset_id = _uuid;
     RETURN the_id;
 END
-$fct_get_af_id_from_uuid$
+$fct_get_dataset_id_from_uuid$
 LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION gn2pg_import.fct_tri_upsert_metadata_to_geonature ()
